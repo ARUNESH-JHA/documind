@@ -12,12 +12,17 @@ const generateTokens = (userId) => {
   return { accessToken, refreshToken };
 };
 
-// ─── Helper: set refresh token cookie ────────────
+// ─── Helper: refresh token cookie ────────────────
+// Browsers only clear a cookie when clearCookie gets the same options it was set with.
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+});
+
 const setRefreshCookie = (res, token) => {
   res.cookie('refreshToken', token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    ...cookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 };
@@ -103,7 +108,7 @@ exports.logout = async (req, res) => {
       await User.findByIdAndUpdate(decoded.id, { refreshToken: '' });
     }
   }
-  res.clearCookie('refreshToken');
+  res.clearCookie('refreshToken', cookieOptions());
   res.json({ message: 'Logged out successfully' });
 };
 

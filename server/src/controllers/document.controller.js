@@ -11,7 +11,7 @@ exports.upload = async (req, res) => {
     return res.status(400).json({ message: 'No file uploaded' });
   }
 
-  const { originalname, filename, size, mimetype } = req.file;
+  const { originalname, filename, size } = req.file;
   const ext = path.extname(originalname).slice(1).toLowerCase();
 
   const doc = await Document.create({

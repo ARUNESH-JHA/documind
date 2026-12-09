@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
 import { ArrowLeft, Send, FileText, ChevronDown, ChevronUp, Copy, Loader } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { chatAPI, api } from '../services/api';
+import { chatAPI, askQuestionStream } from '../services/api';
 import styles from './WorkspacePage.module.css';
 
 function SourceCard({ sources }) {
@@ -68,11 +68,19 @@ export default function WorkspacePage() {
   const bottomRef = useRef(null);
 
   // Load session
+  // Always refetch on open so messages from an earlier visit are current.
+  // No refetch on window focus, which would overwrite an answer being streamed.
   const { data, isLoading } = useQuery({
     queryKey: ['session', sessionId],
     queryFn: () => chatAPI.getSession(sessionId).then((r) => r.data.session),
-    onSuccess: (session) => setMessages(session.messages),
+    staleTime: 0,
+    refetchOnWindowFocus: false,
   });
+
+  // React Query v5 removed onSuccess from useQuery; load history here instead.
+  useEffect(() => {
+    if (data?.messages) setMessages(data.messages);
+  }, [data]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -87,47 +95,11 @@ export default function WorkspacePage() {
     setStreaming(true);
     setStreamingText('');
 
-    const token = localStorage.getItem('accessToken');
-    let fullAnswer = '';
-    let sources = [];
-
     try {
-      const response = await fetch(`/api/chat/sessions/${sessionId}/ask`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ question }),
-      });
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        const text = decoder.decode(value);
-        const lines = text.split('\n');
-
-        for (const line of lines) {
-          if (line.startsWith('data:')) {
-            try {
-              const parsed = JSON.parse(line.slice(5));
-              if (parsed.token) {
-                fullAnswer += parsed.token;
-                setStreamingText(fullAnswer);
-              }
-              if (parsed.sources) sources = parsed.sources;
-            } catch {}
-          }
-        }
-      }
-
-      setMessages((prev) => [...prev, { role: 'assistant', content: fullAnswer, sources }]);
+      const { answer, sources } = await askQuestionStream(sessionId, question, setStreamingText);
+      setMessages((prev) => [...prev, { role: 'assistant', content: answer, sources }]);
     } catch (err) {
-      toast.error('Failed to get response');
+      toast.error(err.message || 'Failed to get response');
     } finally {
       setStreaming(false);
       setStreamingText('');

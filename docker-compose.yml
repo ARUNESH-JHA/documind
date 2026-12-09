@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ─── MongoDB ────────────────────────────────────────────────
   mongo:
@@ -19,13 +17,14 @@ services:
 
   # ─── ChromaDB (Vector Store) ─────────────────────────────────
   chromadb:
-    image: chromadb/chroma:latest
+    # Pinned: the server and the chromadb npm client must speak the same API (v2).
+    image: chromadb/chroma:1.5.9
     container_name: documind_chroma
     restart: unless-stopped
     ports:
       - '8000:8000'
     volumes:
-      - chroma_data:/chroma/chroma
+      - chroma_data:/data
     networks:
       - documind_net
 
@@ -48,6 +47,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-supersecretkey_change_in_prod}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-refreshsecret_change_in_prod}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-2.5-flash}
+      GEMINI_EMBED_MODEL: ${GEMINI_EMBED_MODEL:-gemini-embedding-001}
       CLIENT_URL: http://localhost:3000
     ports:
       - '5000:5000'

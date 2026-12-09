@@ -1,9 +1,7 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
 const chromaService = require('./chroma.service');
 const { embedTexts } = require('./embedding.service');
+const { getAI, CHAT_MODEL } = require('./gemini.service');
 const logger = require('../utils/logger');
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 // ─── Build RAG Prompt ─────────────────────────────
 const buildPrompt = (question, sources, chatHistory = []) => {
@@ -41,7 +39,7 @@ exports.query = async ({ question, document, chatHistory = [], onToken }) => {
   logger.info(`RAG query for doc ${document._id}: "${question.slice(0, 60)}..."`);
 
   // 1. Embed the question
-  const [questionEmbedding] = await embedTexts([question]);
+  const [questionEmbedding] = await embedTexts([question], 'RETRIEVAL_QUERY');
 
   // 2. Retrieve top-K similar chunks from ChromaDB
   const sources = await chromaService.querySimilar(
@@ -56,12 +54,15 @@ exports.query = async ({ question, document, chatHistory = [], onToken }) => {
   const prompt = buildPrompt(question, sources, chatHistory);
 
   // 4. Stream response from Gemini
-  const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-  const stream = await model.generateContentStream(prompt);
+  const stream = await getAI().models.generateContentStream({
+    model: CHAT_MODEL,
+    contents: prompt,
+  });
 
   let fullAnswer = '';
-  for await (const chunk of stream.stream) {
-    const token = chunk.text();
+  for await (const chunk of stream) {
+    const token = chunk.text || '';
+    if (!token) continue;
     fullAnswer += token;
     if (onToken) onToken(token);
   }

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import {
   FileText, Upload, MessageSquare, LogOut, Trash2,
-  Plus, Clock, CheckCircle, AlertCircle, Loader, X
+  Clock, CheckCircle, AlertCircle, Loader
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../App';
@@ -48,7 +48,7 @@ export default function Dashboard() {
     },
     onSuccess: () => {
       toast.success('File uploaded! Processing started...');
-      queryClient.invalidateQueries(['documents']);
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Upload failed'),
     onSettled: () => setUploading(false),
@@ -59,7 +59,7 @@ export default function Dashboard() {
     mutationFn: (id) => documentsAPI.remove(id),
     onSuccess: () => {
       toast.success('Document deleted');
-      queryClient.invalidateQueries(['documents']);
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
     },
   });
 

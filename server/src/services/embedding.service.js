@@ -1,12 +1,12 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
 const fs = require('fs');
-const path = require('path');
 const pdfParse = require('pdf-parse');
 const Document = require('../models/Document.model');
 const chromaService = require('./chroma.service');
+const { getAI, EMBED_MODEL, EMBED_DIMENSIONS } = require('./gemini.service');
 const logger = require('../utils/logger');
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// Texts per embedContent request (the Gemini API accepts up to 100)
+const EMBED_BATCH_SIZE = 50;
 
 // ─── Text Chunking ────────────────────────────────
 // Split text into overlapping chunks of ~512 tokens (approx 4 chars/token)
@@ -44,20 +44,26 @@ const extractText = async (filePath, fileType) => {
 };
 
 // ─── Generate Embeddings via Gemini ──────────────
-const embedTexts = async (texts) => {
-  const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
+// taskType: 'RETRIEVAL_DOCUMENT' for document chunks, 'RETRIEVAL_QUERY' for questions.
+// Batches are sent one at a time (one request each) to stay within free-tier rate limits.
+const embedTexts = async (texts, taskType = 'RETRIEVAL_DOCUMENT') => {
+  const ai = getAI();
   const embeddings = [];
+  const totalBatches = Math.ceil(texts.length / EMBED_BATCH_SIZE);
 
-  // Batch in groups of 10 (API limit)
-  for (let i = 0; i < texts.length; i += 10) {
-    const batch = texts.slice(i, i + 10);
-    const results = await Promise.all(
-      batch.map((text) =>
-        model.embedContent(text).then((r) => r.embedding.values)
-      )
-    );
-    embeddings.push(...results);
-    logger.info(`Embedded batch ${i / 10 + 1}/${Math.ceil(texts.length / 10)}`);
+  for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
+    const batch = texts.slice(i, i + EMBED_BATCH_SIZE);
+    const response = await ai.models.embedContent({
+      model: EMBED_MODEL,
+      contents: batch,
+      config: { taskType, outputDimensionality: EMBED_DIMENSIONS },
+    });
+
+    if (!response.embeddings || response.embeddings.length !== batch.length) {
+      throw new Error('Gemini returned an unexpected number of embeddings');
+    }
+    embeddings.push(...response.embeddings.map((e) => e.values));
+    logger.info(`Embedded batch ${i / EMBED_BATCH_SIZE + 1}/${totalBatches}`);
   }
 
   return embeddings;
@@ -71,6 +77,11 @@ exports.processDocument = async (doc) => {
     logger.info(`[${doc._id}] Parsing ${doc.originalName}...`);
 
     const { text, pageCount } = await extractText(doc.filePath, doc.fileType);
+
+    // Scanned (image-only) PDFs have no text layer to search.
+    if (!text || !text.trim()) {
+      throw new Error('No text could be extracted. Scanned or image-only PDFs are not supported.');
+    }
 
     // 2. CHUNKING
     await Document.findByIdAndUpdate(doc._id, { status: 'CHUNKING', pageCount });

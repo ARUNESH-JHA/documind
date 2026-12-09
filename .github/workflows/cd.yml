@@ -78,8 +78,19 @@ jobs:
     if: github.ref == 'refs/heads/main'
 
     steps:
+      # Set RENDER_DEPLOY_HOOK_URL in Settings → Secrets and variables → Actions.
+      # Without it this step is skipped with a warning instead of failing.
       - name: Trigger Render Deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" \
+          set -eo pipefail
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning title=Render deploy skipped::RENDER_DEPLOY_HOOK_URL secret is not set. Add it under Settings → Secrets and variables → Actions to deploy from GitHub."
+            exit 0
+          fi
+          # -f: fail the job if Render rejects the hook (4xx/5xx)
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" \
             -H "Content-Type: application/json"
-        # Set RENDER_DEPLOY_HOOK_URL in GitHub repo secrets
+          echo
+          echo "Render deploy triggered."

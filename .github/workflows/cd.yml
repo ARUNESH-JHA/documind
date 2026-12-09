@@ -92,6 +92,5 @@ jobs:
           # -f: fail the job if Render rejects the hook (4xx/5xx)
           curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" \
             -H "Content-Type: application/json"
-          printf "
-Render deploy triggered.
-"
+          echo
+          echo "Render deploy triggered."

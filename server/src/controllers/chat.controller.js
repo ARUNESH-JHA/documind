@@ -62,6 +62,7 @@ exports.ask = async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // stop proxies (nginx, Render) from buffering the stream
   res.flushHeaders();
 
   const send = (event, data) => {

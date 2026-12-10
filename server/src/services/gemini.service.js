@@ -2,7 +2,7 @@ const { GoogleGenAI } = require('@google/genai');
 
 // Model names are configurable so a future Google retirement only needs an
 // env change, not a code change.
-const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash';
+const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-3.5-flash-lite';
 const EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || 'gemini-embedding-001';
 const EMBED_DIMENSIONS = Number(process.env.GEMINI_EMBED_DIMENSIONS) || 768;
 

@@ -26,7 +26,7 @@
 | Frontend | React 18, React Query, CSS Modules |
 | Backend | Node.js, Express.js |
 | Database | MongoDB (Mongoose) |
-| Vector DB | ChromaDB |
+| Vector DB | ChromaDB or MongoDB (cosine similarity search) |
 | AI | Google Gemini API |
 | Auth | JWT + Refresh Tokens |
 | DevOps | Docker, Docker Compose, GitHub Actions |
@@ -59,15 +59,26 @@ That's it! Open:
 - **API**: http://localhost:5000
 - **API Health**: http://localhost:5000/api/health
 
-### Vector store: self-hosted Chroma or Chroma Cloud
+### Vector store: MongoDB or ChromaDB
 
-Docker Compose runs its own Chroma server, and the API uses it through `CHROMA_URL`.
+Embeddings can live in either store. Set `VECTOR_STORE` on the API service to choose:
 
-For a deployment that keeps vectors without a persistent disk (for example a free Render instance), use [Chroma Cloud](https://trychroma.com):
-create a database and an API key there, then set these on the API service:
+| `VECTOR_STORE` | Where vectors go | Used by |
+|---|---|---|
+| `mongo` (default) | A `chunks` collection in the same MongoDB; search ranks a document's chunks by cosine similarity | Hosted demo: no extra service, and vectors survive restarts |
+| `chroma` | ChromaDB: self-hosted at `CHROMA_URL`, or Chroma Cloud when `CHROMA_API_KEY` is set | Docker Compose (runs its own Chroma server) |
+
+Chroma Cloud settings, when `VECTOR_STORE=chroma`:
 
 | Variable | Required | Notes |
 |---|---|---|
+| `CHROMA_API_KEY` | Yes | Uses Chroma Cloud instead of `CHROMA_URL` (also selects `chroma` when `VECTOR_STORE` is unset) |
+| `CHROMA_TENANT` | Optional | Needed if the key isn't scoped to one database |
+| `CHROMA_DATABASE` | Optional | Needed if the key isn't scoped to one database |
+
+Documents processed into one store have no vectors in the other: after switching, upload them again.
+
+---|---|---|
 | `CHROMA_API_KEY` | Yes | When set, the API uses Chroma Cloud and ignores `CHROMA_URL` |
 | `CHROMA_TENANT` | Optional | Needed if the key isn't scoped to one database |
 | `CHROMA_DATABASE` | Optional | Needed if the key isn't scoped to one database |
@@ -85,7 +96,7 @@ User → React Frontend → Express API → MongoDB (users, chats)
                               ↓
                     Gemini Embedding API
                               ↓
-                         ChromaDB (vectors)
+              ChromaDB or MongoDB (vectors)
                               ↓
                     Similarity Search → RAG Prompt → Gemini Flash → SSE Stream
 ```

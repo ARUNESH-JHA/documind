@@ -3,6 +3,7 @@ const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
 const Document = require('../models/Document.model');
 const embeddingService = require('../services/embedding.service');
+const vectorStore = require('../services/vectorStore');
 const logger = require('../utils/logger');
 
 // POST /api/documents/upload
@@ -69,9 +70,10 @@ exports.remove = async (req, res) => {
     fs.unlinkSync(doc.filePath);
   }
 
-  // Delete embeddings from ChromaDB
-  const chromaService = require('../services/chroma.service');
-  await chromaService.deleteCollection(doc.chromaCollectionId).catch(() => {});
+  // Delete embeddings from the vector store
+  await vectorStore.deleteCollection(doc.chromaCollectionId).catch((err) => {
+    logger.warn(`Could not delete vectors for ${doc._id}: ${err.message}`);
+  });
 
   await doc.deleteOne();
   res.json({ message: 'Document deleted successfully' });

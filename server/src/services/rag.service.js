@@ -1,4 +1,4 @@
-const chromaService = require('./chroma.service');
+const vectorStore = require('./vectorStore');
 const { embedTexts } = require('./embedding.service');
 const { getAI, CHAT_MODEL } = require('./gemini.service');
 const logger = require('../utils/logger');
@@ -41,12 +41,20 @@ exports.query = async ({ question, document, chatHistory = [], onToken }) => {
   // 1. Embed the question
   const [questionEmbedding] = await embedTexts([question], 'RETRIEVAL_QUERY');
 
-  // 2. Retrieve top-K similar chunks from ChromaDB
-  const sources = await chromaService.querySimilar(
+  // 2. Retrieve top-K similar chunks from the vector store
+  const sources = await vectorStore.querySimilar(
     document.chromaCollectionId,
     questionEmbedding,
     5
   );
+
+  // A READY document always has chunks, so none means its search data is gone
+  // (for example it was processed into a different vector store).
+  if (sources.length === 0) {
+    throw new Error(
+      "This document's search data is missing. Delete it and upload it again."
+    );
+  }
 
   logger.info(`Retrieved ${sources.length} relevant chunks (top score: ${sources[0]?.score?.toFixed(3)})`);
 

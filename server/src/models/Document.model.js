@@ -45,7 +45,8 @@ const documentSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    // ChromaDB collection name for this document's embeddings
+    // Groups this document's embeddings in the vector store (name kept from
+    // when ChromaDB was the only store)
     chromaCollectionId: {
       type: String,
       default: '',

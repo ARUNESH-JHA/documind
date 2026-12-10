@@ -1,7 +1,7 @@
 const fs = require('fs');
 const pdfParse = require('pdf-parse');
 const Document = require('../models/Document.model');
-const chromaService = require('./chroma.service');
+const vectorStore = require('./vectorStore');
 const { getAI, EMBED_MODEL, EMBED_DIMENSIONS } = require('./gemini.service');
 const logger = require('../utils/logger');
 
@@ -107,8 +107,8 @@ exports.processDocument = async (doc) => {
       },
     }));
 
-    // 4. Store in ChromaDB
-    await chromaService.addEmbeddings(doc.chromaCollectionId, chunks);
+    // 4. Store in the vector store (MongoDB or ChromaDB)
+    await vectorStore.addEmbeddings(doc.chromaCollectionId, chunks);
 
     // 5. READY
     await Document.findByIdAndUpdate(doc._id, {

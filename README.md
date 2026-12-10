@@ -59,6 +59,21 @@ That's it! Open:
 - **API**: http://localhost:5000
 - **API Health**: http://localhost:5000/api/health
 
+### Vector store: self-hosted Chroma or Chroma Cloud
+
+Docker Compose runs its own Chroma server, and the API uses it through `CHROMA_URL`.
+
+For a deployment that keeps vectors without a persistent disk (for example a free Render instance), use [Chroma Cloud](https://trychroma.com):
+create a database and an API key there, then set these on the API service:
+
+| Variable | Required | Notes |
+|---|---|---|
+| `CHROMA_API_KEY` | Yes | When set, the API uses Chroma Cloud and ignores `CHROMA_URL` |
+| `CHROMA_TENANT` | Optional | Needed if the key isn't scoped to one database |
+| `CHROMA_DATABASE` | Optional | Needed if the key isn't scoped to one database |
+
+Documents uploaded before switching have no vectors in the new store: upload them again.
+
 ---
 
 ## 📐 Architecture

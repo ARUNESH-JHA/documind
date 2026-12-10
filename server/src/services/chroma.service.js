@@ -1,4 +1,4 @@
-const { ChromaClient } = require('chromadb');
+const { ChromaClient, CloudClient } = require('chromadb');
 const logger = require('../utils/logger');
 
 let client = null;
@@ -6,20 +6,44 @@ let client = null;
 // Records per collection.add call; well under Chroma's default max batch size.
 const ADD_BATCH_SIZE = 1000;
 
-// chromadb v3 talks to the Chroma server's /api/v2 and takes host/port/ssl
-// instead of a single URL, so split CHROMA_URL into its parts.
+// Chroma Cloud is used when CHROMA_API_KEY is set; otherwise a self-hosted
+// Chroma server at CHROMA_URL (docker-compose, local development).
+const isCloud = () => Boolean(process.env.CHROMA_API_KEY);
+
+const createClient = () => {
+  if (isCloud()) {
+    // Tenant and database are optional: Chroma Cloud can resolve them from
+    // the API key when the key is scoped to a single database.
+    return new CloudClient({
+      apiKey: process.env.CHROMA_API_KEY,
+      tenant: process.env.CHROMA_TENANT || undefined,
+      database: process.env.CHROMA_DATABASE || undefined,
+    });
+  }
+
+  // chromadb v3 talks to the Chroma server's /api/v2 and takes host/port/ssl
+  // instead of a single URL, so split CHROMA_URL into its parts.
+  const url = new URL(process.env.CHROMA_URL || 'http://localhost:8000');
+  const ssl = url.protocol === 'https:';
+  return new ChromaClient({
+    host: url.hostname,
+    port: url.port ? Number(url.port) : ssl ? 443 : 80,
+    ssl,
+  });
+};
+
 const getClient = () => {
   if (!client) {
-    const url = new URL(process.env.CHROMA_URL || 'http://localhost:8000');
-    const ssl = url.protocol === 'https:';
-    client = new ChromaClient({
-      host: url.hostname,
-      port: url.port ? Number(url.port) : ssl ? 443 : 80,
-      ssl,
-    });
+    client = createClient();
+    logger.info(`ChromaDB: using ${isCloud() ? 'Chroma Cloud' : process.env.CHROMA_URL || 'http://localhost:8000'}`);
   }
   return client;
 };
+
+// Self-hosted Chroma indexes with HNSW; Chroma Cloud uses SPANN.
+// Both are asked for cosine distance, which the similarity score assumes.
+const collectionConfiguration = () =>
+  isCloud() ? { spann: { space: 'cosine' } } : { hnsw: { space: 'cosine' } };
 
 // Get or create a collection for a document.
 // Embeddings come from Gemini, so Chroma gets no embedding function of its own.
@@ -27,9 +51,14 @@ exports.getOrCreateCollection = async (collectionId) => {
   const chroma = getClient();
   return chroma.getOrCreateCollection({
     name: collectionId,
-    configuration: { hnsw: { space: 'cosine' } },
+    configuration: collectionConfiguration(),
     embeddingFunction: null,
   });
+};
+
+// For tests: forget the cached client so env changes take effect.
+exports._resetClient = () => {
+  client = null;
 };
 
 // Add embeddings to a collection
